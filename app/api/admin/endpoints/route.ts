@@ -2,9 +2,14 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import { Endpoint } from "@/models/endpoint";
 import { validateEndpointInput } from "@/lib/validation";
+import { verifyAuthFromRequest } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    if (!(await verifyAuthFromRequest(request))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     await connectToDatabase();
     const endpoints = await Endpoint.find().sort({ createdAt: -1 }).lean();
 
@@ -31,6 +36,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    if (!(await verifyAuthFromRequest(request))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const rawData = await request.json().catch(() => ({}));
     const validation = validateEndpointInput(rawData);
 

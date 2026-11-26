@@ -4,10 +4,16 @@ import { NextResponse } from "next/server";
 
 export const SESSION_COOKIE_NAME = "viii_session";
 const SESSION_EXPIRATION = "7d";
-const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
+const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 function getSecretKey(): Uint8Array {
-  const secret = process.env.SESSION_SECRET || "fallback-secret-for-development-only-change-me";
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SESSION_SECRET environment variable is required in production.");
+    }
+    return new TextEncoder().encode("dev-only-secret-change-in-production");
+  }
   return new TextEncoder().encode(secret);
 }
 

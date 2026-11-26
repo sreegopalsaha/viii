@@ -29,7 +29,15 @@ export async function GET(_request: Request, { params }: RouteParams) {
     }
 
     if (endpoint.type === "redirect") {
-      return NextResponse.redirect(endpoint.destination || "/", { status: 302 });
+      if (!endpoint.destination) {
+        return new Response("Not Found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
+      return NextResponse.redirect(endpoint.destination, {
+        status: 302,
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      });
     }
 
     if (endpoint.type === "text") {
@@ -37,6 +45,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
         status: 200,
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
         },
       });
     }
@@ -46,6 +55,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
         status: 200,
         headers: {
           "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
         },
       });
     }

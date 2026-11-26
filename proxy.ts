@@ -4,7 +4,13 @@ import { jwtVerify } from "jose";
 const SESSION_COOKIE_NAME = "viii_session";
 
 function getSecretKey(): Uint8Array {
-  const secret = process.env.SESSION_SECRET || "fallback-secret-for-development-only-change-me";
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SESSION_SECRET environment variable is required in production.");
+    }
+    return new TextEncoder().encode("dev-only-secret-change-in-production");
+  }
   return new TextEncoder().encode(secret);
 }
 
@@ -22,7 +28,6 @@ export async function proxy(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   const isAuth = token ? await verifyToken(token) : false;
 
-  // Protect Admin Dashboard Routes
   if (pathname.startsWith("/admin")) {
     if (pathname === "/admin/login") {
       if (isAuth) {
@@ -38,7 +43,6 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Protect Admin API Routes (except auth login)
   if (pathname.startsWith("/api/admin")) {
     if (pathname === "/api/admin/auth/login") {
       return NextResponse.next();

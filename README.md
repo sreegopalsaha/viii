@@ -81,4 +81,4 @@ pnpm start
 
 - **Redirect**: `/my-app` &rarr; `https://github.com/my-user/repo` (HTTP 302)
 - **Plain Text**: `/t/version` &rarr; `v2.4.1` (`text/plain`)
-- **JSON**: `/j/app-info` &rarr; `{"status":"operational","uptime":99.98}` (`application/json`)
+- **JSON**: `/z/app-info` &rarr; `{"status":"operational","uptime":99.98}` (`application/json`)

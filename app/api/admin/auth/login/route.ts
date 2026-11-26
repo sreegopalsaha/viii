@@ -1,5 +1,12 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
+
+function passwordsMatch(input: string, expected: string): boolean {
+  const inputHash = crypto.createHash("sha256").update(input).digest();
+  const expectedHash = crypto.createHash("sha256").update(expected).digest();
+  return crypto.timingSafeEqual(inputHash, expectedHash);
+}
 
 export async function POST(request: Request) {
   try {
@@ -22,7 +29,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (password !== adminPassword) {
+    if (!passwordsMatch(password, adminPassword)) {
       return NextResponse.json(
         { error: "Invalid password." },
         { status: 401 }

@@ -2,14 +2,19 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import { Endpoint } from "@/models/endpoint";
 import { validateEndpointInput } from "@/lib/validation";
+import { verifyAuthFromRequest } from "@/lib/auth";
 import mongoose from "mongoose";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, { params }: RouteParams) {
+export async function GET(request: Request, { params }: RouteParams) {
   try {
+    if (!(await verifyAuthFromRequest(request))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -32,6 +37,10 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
 export async function PUT(request: Request, { params }: RouteParams) {
   try {
+    if (!(await verifyAuthFromRequest(request))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -52,7 +61,6 @@ export async function PUT(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: "Endpoint not found." }, { status: 404 });
     }
 
-    // Check if path is used by another endpoint
     const conflict = await Endpoint.findOne({
       _id: { $ne: id },
       path: validation.normalizedData.path,
@@ -84,6 +92,10 @@ export async function PUT(request: Request, { params }: RouteParams) {
 
 export async function PATCH(request: Request, { params }: RouteParams) {
   try {
+    if (!(await verifyAuthFromRequest(request))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -116,8 +128,12 @@ export async function PATCH(request: Request, { params }: RouteParams) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: RouteParams) {
+export async function DELETE(request: Request, { params }: RouteParams) {
   try {
+    if (!(await verifyAuthFromRequest(request))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {

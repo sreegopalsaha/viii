@@ -43,7 +43,6 @@ export function EndpointList({
       setCopiedId(item._id);
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      // Fallback
       prompt("Copy endpoint URL:", url);
     }
   }
@@ -71,7 +70,6 @@ export function EndpointList({
 
   return (
     <div className="space-y-4">
-      {/* Controls: Search and Type Filter */}
       <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
           <input
@@ -113,7 +111,6 @@ export function EndpointList({
         </div>
       </div>
 
-      {/* Endpoints Table / Cards */}
       {filtered.length === 0 ? (
         <div className="p-12 text-center rounded-xl bg-zinc-900/50 border border-zinc-800">
           <p className="text-sm text-zinc-400">
@@ -207,7 +204,6 @@ export function EndpointList({
 
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* Copy URL */}
                         <button
                           onClick={() => handleCopy(item)}
                           className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-white transition"
@@ -224,7 +220,6 @@ export function EndpointList({
                           )}
                         </button>
 
-                        {/* Edit */}
                         <button
                           onClick={() => onEdit(item)}
                           className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-white transition"
@@ -235,7 +230,6 @@ export function EndpointList({
                           </svg>
                         </button>
 
-                        {/* Delete */}
                         <button
                           onClick={() => handleDelete(id, item.path)}
                           disabled={isDeleting}

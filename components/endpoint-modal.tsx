@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EndpointType } from "@/models/endpoint";
+import { TYPE_PATH_PREFIX } from "@/lib/validation";
 
 export interface EndpointData {
   _id?: string;
@@ -25,16 +26,36 @@ interface ModalFormProps {
   onSave: (data: EndpointData) => Promise<{ success: boolean; error?: string }>;
 }
 
+function stripTypePrefix(rawPath: string, type: EndpointType): string {
+  const withoutLeadingSlash = rawPath.trim().replace(/^\/+/, "");
+  if (type === "text" && withoutLeadingSlash.startsWith("t/")) {
+    return withoutLeadingSlash.slice(2);
+  }
+  if (type === "json" && withoutLeadingSlash.startsWith("z/")) {
+    return withoutLeadingSlash.slice(2);
+  }
+  return withoutLeadingSlash;
+}
+
+function buildFullPath(slugInput: string, type: EndpointType): string {
+  const cleanSlug = stripTypePrefix(slugInput, type);
+  return `${TYPE_PATH_PREFIX[type]}${cleanSlug}`;
+}
+
 function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
   const isEditing = Boolean(endpoint?._id);
 
-  const [path, setPath] = useState(endpoint?.path || "");
   const [type, setType] = useState<EndpointType>(endpoint?.type || "redirect");
+  const [slug, setSlug] = useState(endpoint ? stripTypePrefix(endpoint.path, endpoint.type) : "");
   const [destination, setDestination] = useState(endpoint?.destination || "");
   const [body, setBody] = useState(endpoint?.body || "");
   const [enabled, setEnabled] = useState(endpoint ? endpoint.enabled : true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const prefix = TYPE_PATH_PREFIX[type];
+  const cleanSlugPreview = stripTypePrefix(slug, type);
+  const previewUrl = cleanSlugPreview ? `${prefix}${cleanSlugPreview}` : `${prefix}your-path`;
 
   function handleFormatJson() {
     try {
@@ -50,13 +71,15 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
     e.preventDefault();
     setError(null);
 
-    let cleanPath = path.trim();
-    if (!cleanPath) {
+    const cleanSlug = stripTypePrefix(slug, type);
+    if (!cleanSlug) {
       setError("Path is required.");
       return;
     }
-    if (!cleanPath.startsWith("/")) {
-      cleanPath = "/" + cleanPath;
+
+    if (/[\s?#]/.test(cleanSlug) || cleanSlug.split("/").includes("..")) {
+      setError("Path cannot contain spaces, '?', '#', or '..' segments.");
+      return;
     }
 
     if (type === "redirect") {
@@ -90,7 +113,7 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
     setSaving(true);
     const result = await onSave({
       _id: endpoint?._id,
-      path: cleanPath,
+      path: buildFullPath(cleanSlug, type),
       type,
       destination: type === "redirect" ? destination.trim() : "",
       body: type !== "redirect" ? body : "",
@@ -115,6 +138,7 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
           {isEditing ? "Edit Endpoint" : "Create New Endpoint"}
         </h2>
         <button
+          type="button"
           onClick={onClose}
           className="text-zinc-400 hover:text-white transition p-1 rounded-lg hover:bg-zinc-800"
         >
@@ -131,7 +155,6 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
           </div>
         )}
 
-        {/* Type Selector */}
         <div>
           <label className="block text-xs font-medium text-zinc-300 mb-1.5">
             Endpoint Type
@@ -169,31 +192,30 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
           </div>
         </div>
 
-        {/* Path Input */}
         <div>
           <label htmlFor="path-input" className="block text-xs font-medium text-zinc-300 mb-1.5">
             Path
           </label>
           <div className="flex rounded-lg border border-zinc-800 bg-zinc-950 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20">
-            <span className="inline-flex items-center px-3 text-zinc-500 font-mono text-xs select-none border-r border-zinc-800/80">
-              /
+            <span className="inline-flex items-center px-3 text-zinc-400 font-mono text-xs select-none border-r border-zinc-800/80">
+              {prefix}
             </span>
             <input
               id="path-input"
               type="text"
-              value={path.startsWith("/") ? path.slice(1) : path}
-              onChange={(e) => setPath("/" + e.target.value.replace(/^\/+/, ""))}
-              placeholder="my-app or t/version"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value.replace(/^\/+/, ""))}
+              placeholder={type === "redirect" ? "my-app" : type === "text" ? "version" : "app-info"}
               className="w-full px-3 py-2 bg-transparent text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none font-mono"
               required
             />
           </div>
+
           <p className="text-[11px] text-zinc-500 mt-1 font-mono">
-            Final URL: {path ? (path.startsWith("/") ? path : `/${path}`) : "/your-path"}
+            Final URL: {previewUrl}
           </p>
         </div>
 
-        {/* Conditional Destination for Redirect */}
         {type === "redirect" && (
           <div>
             <label htmlFor="destination-input" className="block text-xs font-medium text-zinc-300 mb-1.5">
@@ -211,7 +233,6 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
           </div>
         )}
 
-        {/* Conditional Body for Text or JSON */}
         {type !== "redirect" && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -228,6 +249,7 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
                 </button>
               )}
             </div>
+
             <textarea
               id="body-input"
               rows={5}
@@ -239,12 +261,11 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
                   : "Plain text response goes here..."
               }
               className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-emerald-500 font-mono leading-relaxed resize-y"
-              required
+              required={type === "json"}
             />
           </div>
         )}
 
-        {/* Enabled Checkbox */}
         <div className="flex items-center gap-2 pt-1">
           <input
             id="enabled-toggle"
@@ -281,10 +302,26 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
 }
 
 export function EndpointModal({ isOpen, endpoint, onClose, onSave }: EndpointModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-in fade-in"
+    >
       <ModalForm
         key={endpoint?._id || "new-endpoint"}
         endpoint={endpoint}
