@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { EndpointType } from "@/models/endpoint";
 import { TYPE_PATH_PREFIX } from "@/lib/validation";
+import { FullscreenEditorModal } from "@/components/fullscreen-editor-modal";
 
 export interface EndpointData {
   _id?: string;
@@ -24,6 +25,7 @@ interface ModalFormProps {
   endpoint: EndpointData | null;
   onClose: () => void;
   onSave: (data: EndpointData) => Promise<{ success: boolean; error?: string }>;
+  onFullscreenChange: (open: boolean) => void;
 }
 
 function stripTypePrefix(rawPath: string, type: EndpointType): string {
@@ -42,16 +44,26 @@ function buildFullPath(slugInput: string, type: EndpointType): string {
   return `${TYPE_PATH_PREFIX[type]}${cleanSlug}`;
 }
 
-function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
+function ModalForm({ endpoint, onClose, onSave, onFullscreenChange }: ModalFormProps) {
   const isEditing = Boolean(endpoint?._id);
 
   const [type, setType] = useState<EndpointType>(endpoint?.type || "redirect");
   const [slug, setSlug] = useState(endpoint ? stripTypePrefix(endpoint.path, endpoint.type) : "");
   const [destination, setDestination] = useState(endpoint?.destination || "");
   const [body, setBody] = useState(endpoint?.body || "");
-  const [enabled, setEnabled] = useState(endpoint ? endpoint.enabled : true);
+  const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  function openFullscreen() {
+    setIsFullscreenOpen(true);
+    onFullscreenChange(true);
+  }
+
+  function closeFullscreen() {
+    setIsFullscreenOpen(false);
+    onFullscreenChange(false);
+  }
 
   const prefix = TYPE_PATH_PREFIX[type];
   const cleanSlugPreview = stripTypePrefix(slug, type);
@@ -117,7 +129,7 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
       type,
       destination: type === "redirect" ? destination.trim() : "",
       body: type !== "redirect" ? body : "",
-      enabled,
+      enabled: endpoint ? endpoint.enabled : true,
     });
 
     setSaving(false);
@@ -239,15 +251,35 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
               <label htmlFor="body-input" className="text-xs font-medium text-zinc-300">
                 {type === "json" ? "JSON Response Body" : "Plain-Text Content"}
               </label>
-              {type === "json" && (
+
+              <div className="flex items-center gap-2">
+                {type === "json" && (
+                  <button
+                    type="button"
+                    onClick={handleFormatJson}
+                    className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition"
+                  >
+                    Format JSON
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={handleFormatJson}
-                  className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition"
+                  onClick={openFullscreen}
+                  title="Open full screen editor"
+                  aria-label="Open full screen editor"
+                  className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition"
                 >
-                  Format JSON
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5h-4m4 0v-4m0 4l-5-5"
+                    />
+                  </svg>
                 </button>
-              )}
+              </div>
             </div>
 
             <textarea
@@ -263,21 +295,16 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
               className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-emerald-500 font-mono leading-relaxed resize-y"
               required={type === "json"}
             />
+
+            <FullscreenEditorModal
+              isOpen={isFullscreenOpen}
+              value={body}
+              type={type === "json" ? "json" : "text"}
+              onChange={setBody}
+              onClose={closeFullscreen}
+            />
           </div>
         )}
-
-        <div className="flex items-center gap-2 pt-1">
-          <input
-            id="enabled-toggle"
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-            className="w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-emerald-500 focus:ring-emerald-500/20 focus:ring-offset-0"
-          />
-          <label htmlFor="enabled-toggle" className="text-xs text-zinc-300 font-medium cursor-pointer">
-            Enable this endpoint immediately
-          </label>
-        </div>
 
         <div className="pt-3 border-t border-zinc-800 flex justify-end gap-2">
           <button
@@ -302,8 +329,10 @@ function ModalForm({ endpoint, onClose, onSave }: ModalFormProps) {
 }
 
 export function EndpointModal({ isOpen, endpoint, onClose, onSave }: EndpointModalProps) {
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isFullscreen) return;
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -313,7 +342,7 @@ export function EndpointModal({ isOpen, endpoint, onClose, onSave }: EndpointMod
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, isFullscreen, onClose]);
 
   if (!isOpen) return null;
 
@@ -327,6 +356,7 @@ export function EndpointModal({ isOpen, endpoint, onClose, onSave }: EndpointMod
         endpoint={endpoint}
         onClose={onClose}
         onSave={onSave}
+        onFullscreenChange={setIsFullscreen}
       />
     </div>
   );
